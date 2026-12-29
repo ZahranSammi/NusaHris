@@ -36,3 +36,24 @@
 | `EMPLOYEE` | `SELF` | Clock-In/Out pribadi, ajukan/edit/hapus cuti & lembur sendiri (`Menunggu`), lihat rekap absensi & **Slip Gaji pribadi** (Cetak PDF). |
 
 Setelah login sebagai `HR_ADMIN`, buka tab **User & Audit** untuk membuat akun `FINANCE` dan `EMPLOYEE` lalu menautkannya ke NIP karyawan.
+
+---
+
+## Deploy Online (Vercel + Supabase PostgreSQL)
+
+1. Buat project baru di **Supabase**, lalu salin connection string dari **Connect → Pooler** (Session atau Transaction Pooler).
+2. Dari terminal laptop, inisialisasi skema & data ke Supabase (PowerShell):
+   ```powershell
+   $env:DATABASE_URL="postgresql://postgres.<REF>:<PASS>@aws-0-<REGION>.pooler.supabase.com:6543/postgres?pgbouncer=true"
+   npm run db:init
+   npm run db:seed-users
+   npm run db:seed-1000
+   ```
+   *(Opsional: jalankan `npm run db:create-admin` bila ingin akun admin sendiri tanpa demo.)*
+3. Buka **Vercel → Add New Project → Import** repo `ZahranSammi/NusaHris`.
+4. Di **Environment Variables**, tambahkan:
+   - `DATABASE_URL` = connection string Pooler Supabase
+   - `PGSSL` = `true`
+5. Klik **Deploy**. Frontend Vite (`dist/`) dan backend Express (`api/index.ts`) otomatis berjalan di **satu domain** (`/api/*`), sehingga cookie sesi `HttpOnly; SameSite=Lax` berfungsi normal tanpa masalah CORS.
+
+> Lihat [`.env.example`](./.env.example) untuk contoh lengkap variabel environment lokal maupun cloud.

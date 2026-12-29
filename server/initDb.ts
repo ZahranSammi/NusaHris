@@ -18,29 +18,36 @@ async function initDatabase() {
     throw new Error('Nama database PGDATABASE tidak boleh kosong.')
   }
 
-  // 1. Pastikan database ada (connect ke maintenance db 'postgres')
-  const adminClient = new Client(getPgConfig('postgres'))
-  try {
-    await adminClient.connect()
-    const check = await adminClient.query(
-      'SELECT 1 FROM pg_database WHERE datname = $1',
-      [safeDbName],
-    )
-    if (check.rowCount === 0) {
-      await adminClient.query(`CREATE DATABASE ${quoteIdent(safeDbName)}`)
-      console.log(`Database "${safeDbName}" berhasil dibuat.`)
-    } else {
-      console.log(`Database "${safeDbName}" sudah ada.`)
+  const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim())
+
+  // 1. Untuk PostgreSQL lokal (tanpa DATABASE_URL), buat database jika belum ada.
+  //    Untuk managed DB seperti Supabase/Neon (memakai DATABASE_URL), database sudah tersedia.
+  if (!hasDatabaseUrl) {
+    const adminClient = new Client(getPgConfig('postgres'))
+    try {
+      await adminClient.connect()
+      const check = await adminClient.query(
+        'SELECT 1 FROM pg_database WHERE datname = $1',
+        [safeDbName],
+      )
+      if (check.rowCount === 0) {
+        await adminClient.query(`CREATE DATABASE ${quoteIdent(safeDbName)}`)
+        console.log(`Database "${safeDbName}" berhasil dibuat.`)
+      } else {
+        console.log(`Database "${safeDbName}" sudah ada.`)
+      }
+    } finally {
+      await adminClient.end()
     }
-  } finally {
-    await adminClient.end()
+  } else {
+    console.log(`Memakai DATABASE_URL cloud — melewati CREATE DATABASE, menerapkan skema ke "${safeDbName}"...`)
   }
 
   // 2. Jalankan schema.sql pada database target
   const schemaPath = path.resolve(import.meta.dirname, '..', 'db', 'schema.sql')
   const schemaSql = await fs.readFile(schemaPath, 'utf-8')
 
-  const dbClient = new Client(getPgConfig(safeDbName))
+  const dbClient = new Client(hasDatabaseUrl ? getPgConfig() : getPgConfig(safeDbName))
   try {
     await dbClient.connect()
     await dbClient.query(schemaSql)

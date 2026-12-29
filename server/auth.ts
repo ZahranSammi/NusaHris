@@ -70,7 +70,7 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
 }
 
 export function setSessionCookie(res: express.Response, token: string): void {
-  const isProd = process.env.NODE_ENV === 'production'
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1'
   const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000)
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -84,10 +84,16 @@ export function setSessionCookie(res: express.Response, token: string): void {
 }
 
 export function clearSessionCookie(res: express.Response): void {
-  res.setHeader(
-    'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
-  )
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1'
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ]
+  if (isProd) parts.push('Secure')
+  res.setHeader('Set-Cookie', parts.join('; '))
 }
 
 export async function createSession(userId: string): Promise<string> {

@@ -20,8 +20,19 @@ dotenv.config()
 
 const app = express()
 const API_PORT = Number(process.env.API_PORT) || 3001
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : null
 
-app.use(cors({ origin: true, credentials: true }))
+app.set('trust proxy', 1)
+app.use(
+  cors({
+    origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true,
+    credentials: true,
+  }),
+)
 app.use(express.json())
 
 const DEPARTMENTS = [
@@ -1698,8 +1709,13 @@ app.get(
   },
 )
 
-app.listen(API_PORT, '127.0.0.1', () => {
-  console.log(
-    `NusaHRIS API server running at http://127.0.0.1:${API_PORT} (PostgreSQL db: "${DB_NAME}", RBAC 3 Role aktif)`,
-  )
-})
+export { app }
+export default app
+
+if (process.env.VERCEL !== '1') {
+  app.listen(API_PORT, '127.0.0.1', () => {
+    console.log(
+      `NusaHRIS API server running at http://127.0.0.1:${API_PORT} (PostgreSQL db: "${DB_NAME}", RBAC 3 Role aktif)`,
+    )
+  })
+}
